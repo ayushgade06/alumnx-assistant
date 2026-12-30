@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { runAgent } from "@/lib/ai/agent";
 import { friendlyError } from "@/lib/ai/errors";
+import { evaluateReply } from "@/lib/ai/insight";
 import type { ChatMessage } from "@/lib/ai/tools";
 import { loadMessages, ownsConversation } from "@/lib/chats";
 import { conversations, db, messages, resumes } from "@/lib/db";
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
 
   const replyId = crypto.randomUUID();
   let failed = false;
+  let savedReply: ChatMessage | null = null;
   const onError = (error: unknown) => {
     failed = true;
     return friendlyError(error);
@@ -80,6 +82,7 @@ export async function POST(request: Request) {
     onEnd: async ({ responseMessage }) => {
       if (failed || !responseMessage.parts.some((part) => part.type === "text" && part.text)) return;
       await db.insert(messages).values({ id: replyId, conversationId, role: "assistant", parts: responseMessage.parts });
+      savedReply = responseMessage;
     },
   });
 
@@ -88,6 +91,7 @@ export async function POST(request: Request) {
   after(async () => {
     const reader = toServer.getReader();
     while (!(await reader.read()).done);
+    if (savedReply) await evaluateReply([...history, savedReply], { conversationId, messageId: replyId });
   });
 
   return createUIMessageStreamResponse({ stream: toBrowser });
