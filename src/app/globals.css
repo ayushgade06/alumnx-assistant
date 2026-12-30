@@ -1,1 +1,45 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, "Noto Sans", sans-serif;
+  /* Chat */
+  --color-wa-header: #008069;
+  --color-wa-chat: #efeae2;
+  --color-wa-mine: #d9fdd3;
+  --color-wa-tick: #53bdeb;
+  --color-wa-ink: #111b21;
+  --color-wa-muted: #667781;
+  --color-wa-line: #e9edef;
+  --color-wa-field: #f0f2f5;
+  --color-wa-link: #027eb5;
+  /* Dashboard */
+  --color-ax-ink: #1e1535;
+  --color-ax-muted: #655d7a;
+  --color-ax-line: #e6e1f0;
+  --color-ax-page: #f8f6fc;
+  --color-ax-soft: #ece6fa;
+  --color-ax-main: #5b2bbf;
+  --color-ax-deep: #3b1789;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-wa-field font-sans text-wa-ink antialiased; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid #027eb5; outline-offset: 2px; }
+  dialog { margin: auto; }
+  dialog::backdrop { background: rgb(11 20 26 / 0.5); }
+}
+
+/* Our own faint line pattern, not WhatsApp's. */
+.chat-wallpaper {
+  background-color: var(--color-wa-chat);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23e2dbcf' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 26l14-6 14 6-14 6zM24 29v8c4 4 12 4 16 0v-8M104 16h22v16h-14l-6 6v-6h-2zM150 62l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2zM26 84h26v18H26zM22 106h34M88 78l-8 8 8 8M102 78l8 8-8 8M30 142a9 9 0 1118 0c0 5-4 6-4 10h-10c0-4-4-5-4-10zM35 157h8M94 132h24v22H94zM94 140h24M101 128v7M111 128v7M150 136l12 12M162 136l-12 12'/%3E%3C/svg%3E");
+}
+
+@keyframes typing { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+.typing-dot { animation: typing 1.2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot { animation: none; }
+}

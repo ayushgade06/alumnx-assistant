@@ -1,6 +1,7 @@
 import "server-only";
 import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
+import type { Sentiment } from "../db";
 import type { Chunk } from "../kb/chunk";
 import { searchKnowledgeBase } from "../kb/search";
 import type { CallContext } from "../pricing";
@@ -45,8 +46,8 @@ export const createTools = (context: ToolContext) => ({
 
 export type Tools = ReturnType<typeof createTools>;
 export type ChatMessage = UIMessage<
-  { createdAt: string },
-  { status: { text: string }; resume: { fileName: string; fileSize: number } },
+  { createdAt: string; feedback?: Sentiment },
+  { status: { text: string }; resume: { resumeId: string; fileName: string; fileSize: number } },
   InferUITools<Tools>
 >;
 

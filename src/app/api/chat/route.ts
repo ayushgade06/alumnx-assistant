@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       .from(resumes)
       .where(and(eq(resumes.id, message.resumeId), eq(resumes.visitorId, visitorId)));
     if (!resume) return problem(404, "This resume was not found. Please upload it again.");
-    parts.unshift({ type: "data-resume", data: resume });
+    parts.unshift({ type: "data-resume", data: { resumeId: message.resumeId, ...resume } });
   }
 
   // Saved before the model is called. A retry sends the same id, so nothing is duplicated.

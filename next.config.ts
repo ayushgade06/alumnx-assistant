@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   // The content security policy needs a new nonce per request, so it is in src/proxy.ts.
   headers: async () => [
     {
