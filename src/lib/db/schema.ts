@@ -58,6 +58,7 @@ export const resumes = pgTable(
     id: id(),
     visitorId: uuid().notNull().references(() => visitors.id, { onDelete: "cascade" }),
     fileName: text().notNull(),
+    fileSize: integer().notNull(),
     /** Contact details already removed. Set to null as soon as the profile exists. */
     redactedText: text(),
     profile: jsonb().$type<Profile>(),
