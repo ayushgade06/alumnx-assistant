@@ -13,7 +13,7 @@ export const cookieOptions = { httpOnly: true, secure: true, sameSite: "lax", pa
 const hmac = (purpose: string, value: string) =>
   createHmac("sha256", env.SESSION_SECRET).update(`${purpose}:${value}`).digest("base64url");
 
-/** `purpose` keeps a visitor cookie from being accepted as a dashboard cookie. */
+/** `purpose` keeps a value signed for one use from being accepted for another. */
 export const sign = (purpose: string, value: string) => `${value}.${hmac(purpose, value)}`;
 
 export function unsign(purpose: string, signed: string | undefined): string | null {

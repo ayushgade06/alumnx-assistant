@@ -13,8 +13,6 @@ const schema = z.object({
   ALUMNX_MCP_URL: optional.pipe(z.url({ protocol: /^https$/ }).optional()),
   DATABASE_URL: z.string().min(1),
   SESSION_SECRET: z.string().min(32),
-  DASHBOARD_USER: z.string().min(1),
-  DASHBOARD_PASSWORD: z.string().min(8),
   USD_TO_INR: z.coerce.number().positive().default(93.6),
 });
 

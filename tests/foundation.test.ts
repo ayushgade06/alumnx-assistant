@@ -24,7 +24,7 @@ describe("signed cookies", () => {
     expect(unsign("visitor", "abc")).toBeNull();
     expect(unsign("visitor", undefined)).toBeNull();
   });
-  it("rejects a visitor cookie used for the dashboard", () => expect(unsign("dashboard", cookie)).toBeNull());
+  it("rejects a visitor cookie used for another purpose", () => expect(unsign("other", cookie)).toBeNull());
   it("compares strings of different lengths", () => {
     expect(safeEqual("a", "a")).toBe(true);
     expect(safeEqual("a", "ab")).toBe(false);

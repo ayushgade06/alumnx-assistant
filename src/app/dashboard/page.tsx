@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { logOut } from "@/app/dashboard/actions";
 import { DayChart } from "@/components/dashboard/day-chart";
-import { RefreshButton } from "@/components/dashboard/forms";
+import { RefreshButton } from "@/components/dashboard/refresh-button";
 import { Bars, Card, Empty, Mood, MOODS, MoodSplit, percent, SOURCE_NAMES } from "@/components/dashboard/parts";
-import { isLoggedIn } from "@/lib/dashboard/auth";
 import { dashboardData, PAGE_SIZE, RANGES, type Range } from "@/lib/dashboard/queries";
 import type { Sentiment } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -18,7 +16,6 @@ const ESTIMATES = [
 ] as const;
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ range?: string; page?: string }> }) {
-  const canRefresh = await isLoggedIn();
   const params = await searchParams;
   const range: Range = params.range && Object.hasOwn(RANGES, params.range) ? (params.range as Range) : "7";
   const page = Math.min(Math.max(Math.trunc(Number(params.page)) || 1, 1), 10_000);
@@ -43,7 +40,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 sm:px-6">
           <h1 className="flex-1 text-xl font-semibold">Agent Analytics</h1>
           <Link href="/" className="flex min-h-9 items-center text-sm hover:underline">Open the chat</Link>
-          {canRefresh && <form action={logOut}><button className="min-h-9 text-sm hover:underline">Log out</button></form>}
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6">
@@ -184,12 +180,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Card>
 
         <Card title="Knowledge Base">
-          <p className="text-sm text-ax-muted">
+          <p className="mb-4 text-sm text-ax-muted">
             {data.kb.synced ? `${formatCount(data.kb.chunks)} sections, last refreshed ${when(data.kb.synced)}` : "Not loaded yet"}
           </p>
-          {canRefresh ? <div className="mt-4"><RefreshButton /></div> : (
-            <Link href="/dashboard/login" className="mt-2 inline-flex min-h-10 items-center text-sm font-medium text-ax-main hover:underline">Team login to refresh</Link>
-          )}
+          <RefreshButton />
         </Card>
       </main>
     </>

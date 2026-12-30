@@ -16,8 +16,6 @@ export default defineConfig({
       GEMINI_BASE_URL: "https://example.test",
       DATABASE_URL: "postgresql://user:pass@example.test/db",
       SESSION_SECRET: "test-secret-test-secret-test-secret",
-      DASHBOARD_USER: "tester",
-      DASHBOARD_PASSWORD: "password-for-tests",
     },
   },
 });
