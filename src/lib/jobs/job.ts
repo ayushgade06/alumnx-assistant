@@ -1,3 +1,6 @@
+import type { ChatMessage } from "../ai/tools";
+import type { JobCard } from "./match";
+
 export type Place = { city: string | null; country: string | null };
 
 export type Job = {
@@ -70,3 +73,10 @@ export function parseJobs(text: string): Job[] {
     }];
   });
 }
+
+/** The job cards in a reply. */
+export const jobsOf = (message: ChatMessage): JobCard[] =>
+  message.parts.flatMap((p) =>
+    (p.type === "tool-match_resume" || p.type === "tool-search_jobs") && p.state === "output-available" && "jobs" in p.output
+      ? p.output.jobs : [],
+  );

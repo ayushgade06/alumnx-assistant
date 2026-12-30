@@ -6,13 +6,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deleteChatAction, deleteResumeAction } from "@/app/(chat)/actions";
+import { jobsOf } from "@/lib/jobs/job";
 import type { ChatMessage } from "@/lib/ai/tools";
 import { formatDay, formatInr } from "@/lib/format";
 import type { UsageRow } from "@/lib/usage";
 import { Composer } from "./composer";
 import { Dialog } from "./dialog";
 import { Avatar, Icon } from "./icons";
-import { AssistantMessage, jobsOf, sourcesOf, textOf, Typing, UserMessage } from "./message";
+import { AssistantMessage, sourcesOf, textOf, Typing, UserMessage } from "./message";
 import { ConversationCost, costOf, MessageInfo } from "./usage-dialogs";
 
 const SUGGESTIONS = [

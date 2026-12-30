@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readResume } from "@/lib/resume/read";
-import { redact } from "@/lib/resume/redact";
+import { maskContacts, redact } from "@/lib/resume/redact";
 
 const resume = `Asha Verma
 AI Engineer | asha.verma+jobs@example.com | +91 98765 43210
@@ -39,4 +39,10 @@ describe("reading a file", () => {
     await expect(readResume(bytes(0x25, 0x50, 0x44, 0x46))).rejects.toThrow(/could not open/);
     await expect(readResume(new Uint8Array(5 * 1024 * 1024))).rejects.toThrow(/4 MB/);
   });
+});
+
+it("hides contact details in dashboard chat text, but not prices, dates or the Alumnx address", () => {
+  expect(maskContacts("I am a@b.co, +91 98765 43210")).toBe("I am [email hidden], [phone hidden]");
+  const plain = "₹1,25,000 from 10 Jan 2027, support@alumnx.com";
+  expect(maskContacts(plain)).toBe(plain);
 });

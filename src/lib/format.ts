@@ -34,3 +34,12 @@ export const STAGE_NAMES = {
 } as const;
 
 export const SENTIMENT_NAMES = { happy: "Happy", neutral: "Neutral", not_happy: "Not happy" } as const;
+
+export const QUESTION_TYPE_NAMES = {
+  programs_courses: "Programs and courses",
+  admissions_cohorts: "Admissions and cohorts",
+  jobs: "Job opportunities",
+  career_guidance: "Career guidance",
+  about_alumnx: "About Alumnx",
+  other: "Other",
+} as const;

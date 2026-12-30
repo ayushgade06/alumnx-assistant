@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ChatMessage } from "@/lib/ai/tools";
+import { jobsOf } from "@/lib/jobs/job";
 import type { JobCard } from "@/lib/jobs/match";
 import type { Sentiment } from "@/lib/db/schema";
 import { formatSize, formatTime, SENTIMENT_NAMES } from "@/lib/format";
@@ -20,12 +21,6 @@ export const sourcesOf = (message: ChatMessage) => [
     ),
   ),
 ];
-
-export const jobsOf = (message: ChatMessage): JobCard[] =>
-  message.parts.flatMap((p) =>
-    (p.type === "tool-match_resume" || p.type === "tool-search_jobs") && p.state === "output-available" && "jobs" in p.output
-      ? p.output.jobs : [],
-  );
 
 const FIT = {
   Strong: "bg-[#d3f5e0] text-[#0b5c35]",

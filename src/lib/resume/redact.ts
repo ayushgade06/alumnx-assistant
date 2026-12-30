@@ -14,6 +14,12 @@ function hidePhone(match: string) {
   return count >= 10 && count <= 13 && !onlyYears ? "" : match;
 }
 
+/** For chat text on the dashboard. The Alumnx address is public, so it stays. */
+export const maskContacts = (text: string) =>
+  text
+    .replace(EMAIL, (email) => (/@alumnx\.com$/i.test(email) ? email : "[email hidden]"))
+    .replace(PHONE_LIKE, (match) => (hidePhone(match) === "" ? "[phone hidden]" : match));
+
 /** Keeps the city and country of an address line, because job matching needs them. */
 function hideStreet(line: string) {
   const isAddress = /\b\d{3}\s?\d{3}\b/.test(line) || /^\s*address\b/i.test(line);
