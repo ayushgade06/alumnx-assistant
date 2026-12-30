@@ -132,11 +132,18 @@ export async function matchResume(context: ToolContext): Promise<JobResult> {
     roles: profile.targetRoles, skills: profile.skills, years: profile.yearsExperience,
     cities: profile.cities, country: profile.country, askedPlace: null, remoteOnly: false,
   };
-  const keywords = [...profile.targetRoles, ...profile.skills].slice(0, 3);
-  return findJobs(
-    () => [searchByResume(profileText(profile)), ...keywords.map((k) => searchByKeyword(k))],
-    criteria, profile, context,
-  );
+  return findJobs(() => resumeSearches(profile), criteria, profile, context);
+}
+
+const resumeSearches = (profile: Profile) => [
+  searchByResume(profileText(profile)),
+  ...[...profile.targetRoles, ...profile.skills].slice(0, 3).map((k) => searchByKeyword(k)),
+];
+
+/** "Only remote ones" after a match repeats the resume's own roles, so it must search as widely as the match did. */
+export function isAboutResume(keywords: string, profile: Pick<Profile, "targetRoles"> | null): boolean {
+  const roles = new Set(profile?.targetRoles.map((role) => role.trim().toLowerCase()));
+  return keywords.split(",").some((k) => roles.has(k.trim().toLowerCase()));
 }
 
 const profileText = (p: Profile) =>
@@ -173,5 +180,8 @@ export async function searchJobs(
     years: request.experience ?? profile?.yearsExperience ?? null,
     cities: profile?.cities ?? [], country: profile?.country ?? null, askedPlace, remoteOnly,
   };
-  return findJobs(() => terms.map((t) => searchByKeyword(t, 60)), criteria, profile && { request, profile }, context);
+  return findJobs(
+    () => [...terms.map((t) => searchByKeyword(t, 60)), ...(profile && isAboutResume(keywords, profile) ? resumeSearches(profile) : [])],
+    criteria, profile && { request, profile }, context,
+  );
 }

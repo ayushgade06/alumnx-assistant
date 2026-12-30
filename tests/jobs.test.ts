@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hideJobLinks } from "@/components/chat/markdown";
 import { shortenOldResults, type ChatMessage } from "@/lib/ai/tools";
 import type { Job } from "@/lib/jobs/job";
-import { applyRanking, searchTerms } from "@/lib/jobs/match";
+import { applyRanking, isAboutResume, searchTerms } from "@/lib/jobs/match";
 import { fitsCountry, fitsExperience, mergeJobs, score, selectJobs, SHORTLIST, type Criteria } from "@/lib/jobs/select";
 
 const job = (over: Partial<Job> = {}): Job => ({
@@ -114,4 +114,11 @@ it("also searches single words, because the portal matches exact phrases", () =>
   expect(searchTerms("python developer")).toEqual(["python developer", "python"]);
   expect(searchTerms("React, Node.js jobs")).toEqual(["react", "node.js"]);
   expect(searchTerms("engineer")).toEqual(["engineer"]);
+});
+
+it("searches with the resume again only when a follow-up is about the resume's roles", () => {
+  const profile = { targetRoles: ["Frontend Developer", "React Developer"] };
+  expect(isAboutResume("frontend developer, Senior Frontend Engineer", profile)).toBe(true);
+  expect(isAboutResume("Marketing Manager", profile)).toBe(false);
+  expect(isAboutResume("Frontend Developer", null)).toBe(false);
 });
