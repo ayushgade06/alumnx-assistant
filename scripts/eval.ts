@@ -53,7 +53,11 @@ async function wasAnswered(messageId: string) {
   return null;
 }
 
-const plain = (text: string) => text.toLowerCase().replace(/[*_]/g, "").replace(/[–—]/g, "-").replace(/’/g, "'").replace(/\s+/g, " ");
+/** "9:00 PM – 10:00 PM", "9 PM to 10 PM" and "9 to 10 PM" become the same text. */
+const plain = (text: string) =>
+  text.toLowerCase().replace(/[*_]/g, "").replace(/’/g, "'").replace(/:00\b/g, "").replace(/\s+/g, " ")
+    .replace(/(\d) ?(am|pm)? ?(?:[-–—]|to) ?(\d+) ?(am|pm)/g, (_, from, a, to, b) => (a && a !== b ? `${from} ${a} to ${to} ${b}` : `${from} to ${to} ${b}`))
+    .replace(/[–—]/g, "-");
 /** "9:00 PM" and "9 PM" are the same time. */
 const numbers = (text: string) => (text.replace(/:00\b/g, "").match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/^0+(?=\d)/, ""));
 
