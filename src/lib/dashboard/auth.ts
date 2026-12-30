@@ -27,7 +27,10 @@ export async function endLogin() {
   (await cookies()).set(COOKIE, "", { ...cookieOptions, path: "/dashboard", maxAge: 0 });
 }
 
-/** Called first in every dashboard page and action. */
+/** Anyone can view the dashboard. Only the team's login can change something. */
+export const isLoggedIn = async () => isValidLogin((await cookies()).get(COOKIE)?.value);
+
+/** Called first in every action that changes something. */
 export async function requireLogin() {
-  if (!isValidLogin((await cookies()).get(COOKIE)?.value)) redirect("/dashboard/login");
+  if (!(await isLoggedIn())) redirect("/dashboard/login");
 }

@@ -186,6 +186,7 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
                 <h3 className="text-lg font-semibold">Welcome to Alumnx AI Labs</h3>
                 <p className="mt-1 mb-4 text-sm text-wa-muted">
                   Ask about our programs, fees and careers in AI, or find jobs that fit your resume.
+                  This is a demo and chats appear on a public dashboard, so please do not share private details.
                 </p>
                 <ul className="flex flex-col gap-2">
                   {SUGGESTIONS.map((text) => (

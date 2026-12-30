@@ -18,7 +18,7 @@ export async function logIn(_: string | null, form: FormData): Promise<string | 
 
 export async function logOut() {
   await endLogin();
-  redirect("/dashboard/login");
+  redirect("/dashboard");
 }
 
 export async function refreshKnowledgeBase(): Promise<string> {

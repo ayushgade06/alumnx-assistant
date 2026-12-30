@@ -3,7 +3,7 @@
 A WhatsApp-style web agent for Alumnx AI Labs. It answers questions from the Alumnx Knowledge Base, matches a resume to jobs on the Alumnx Jobs portal, and measures every reply.
 
 **Try it:** https://alumnx-assistant.vercel.app (no login needed)
-**Dashboard:** https://alumnx-assistant.vercel.app/dashboard (login needed)
+**Dashboard:** https://alumnx-assistant.vercel.app/dashboard (no login needed to view)
 
 ## The problem
 
@@ -83,7 +83,7 @@ npm run dev                  # http://localhost:3000
 - `post_job` is blocked in code. The model never sees it, and only the two search tools can be called.
 - A resume file is read in memory and never stored. Name, email, phone, links and street address are removed **before** the text is saved or sent to the model.
 - The remaining text is deleted as soon as the profile (skills, years, places) exists. "Delete my resume data" removes the profile too.
-- Each visitor can open, rate and delete only their own chats. The dashboard hides emails and phone numbers.
+- Each visitor can open, rate and delete only their own chats. For this demo anyone can view the dashboard, which hides emails and phone numbers. The chat page says so. Refreshing the Knowledge Base still needs the team's login.
 - Text in a resume or a job is treated as information. A resume with hidden commands was tested, and they were ignored.
 - There are limits for each visitor and each network, so one person cannot use up the credits.
 

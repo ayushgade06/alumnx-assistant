@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { z } from "zod";
 import { Markdown } from "@/components/chat/markdown";
 import { jobsOf } from "@/lib/jobs/job";
 import { Mood } from "@/components/dashboard/parts";
 import { loadMessages } from "@/lib/chats";
-import { requireLogin } from "@/lib/dashboard/auth";
 import { chatInsights } from "@/lib/dashboard/queries";
 import { env } from "@/lib/env";
 import { formatCount, formatDay, formatInr, formatTime, QUESTION_TYPE_NAMES } from "@/lib/format";
 import { maskContacts } from "@/lib/resume/redact";
 
 export default async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireLogin();
+  await connection();
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const [messages, insights] = await Promise.all([loadMessages(id.data), chatInsights(id.data)]);
@@ -43,7 +43,7 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
               {insight && (
                 <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-2 border-t border-ax-line pt-3 text-sm">
                   <Mood sentiment={insight.sentiment} source={insight.source} />
-                  {insight.type && <span>{QUESTION_TYPE_NAMES[insight.type]}{insight.source === "ai" && <span className="block text-xs text-ax-muted">{insight.reason}</span>}</span>}
+                  {insight.type && <span>{QUESTION_TYPE_NAMES[insight.type]}{insight.source === "ai" && <span className="block text-xs text-ax-muted">{maskContacts(insight.reason ?? "")}</span>}</span>}
                   <span className="tabular-nums sm:ml-auto sm:text-right">{formatInr(insight.cost, env.USD_TO_INR)}
                     <span className="block text-xs text-ax-muted">{formatCount(insight.input)} tokens in, {formatCount(insight.output)} out</span></span>
                 </div>
