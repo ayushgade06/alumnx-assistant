@@ -1,0 +1,13 @@
+.env*
+!.env.example
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+reference/
+reply-to-vijender.txt
+architecture-form-answers.md
+PROJECT_PLAN.md
+PROGRESS.md
+alumnx-agent-architecture.png
