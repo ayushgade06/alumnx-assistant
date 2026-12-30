@@ -31,7 +31,7 @@ const jobText = (output: JobResult | Shortened) => {
 
 export const createTools = (context: ToolContext) => ({
   search_knowledge_base: tool({
-    description: "Search the Alumnx Knowledge Base. Use it for any question about Alumnx.",
+    description: "Search the Alumnx Knowledge Base. Use it for any question about Alumnx: programs, fees, dates, people, policies, and contact details such as phone, email and office. \"You\" in a question means Alumnx, so \"How do I contact you?\" needs this tool.",
     inputSchema: z.object({
       query: z.string().min(1).max(500).describe("A full, standalone question in English, using the earlier messages."),
     }),
