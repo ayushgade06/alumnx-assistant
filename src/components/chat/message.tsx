@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ChatMessage } from "@/lib/ai/tools";
+import type { JobCard } from "@/lib/jobs/match";
 import type { Sentiment } from "@/lib/db/schema";
 import { formatSize, formatTime, SENTIMENT_NAMES } from "@/lib/format";
 import { Icon, Ticks } from "./icons";
@@ -19,6 +20,48 @@ export const sourcesOf = (message: ChatMessage) => [
     ),
   ),
 ];
+
+export const jobsOf = (message: ChatMessage): JobCard[] =>
+  message.parts.flatMap((p) =>
+    (p.type === "tool-match_resume" || p.type === "tool-search_jobs") && p.state === "output-available" && "jobs" in p.output
+      ? p.output.jobs : [],
+  );
+
+const FIT = {
+  Strong: "bg-[#d3f5e0] text-[#0b5c35]",
+  Good: "bg-[#e0ecfb] text-[#174a8c]",
+  Stretch: "bg-[#fdeccb] text-[#7a4a00]",
+};
+const MODES = { office: "On-site", hybrid: "Hybrid", remote: "Remote" };
+
+function JobItem({ job }: { job: JobCard }) {
+  const cities = job.places.flatMap((p) => p.city ?? []);
+  const withCity = new Set(job.places.filter((p) => p.city).map((p) => p.country));
+  const countries = job.places.filter((p) => !p.city && !withCity.has(p.country)).map((p) => p.country);
+  const details = [...new Set([job.company, ...cities.slice(0, 3), ...countries, job.workMode && MODES[job.workMode]])]
+    .filter(Boolean).join(", ");
+  return (
+    <li className="border-t border-wa-line py-3">
+      <div className="flex items-start gap-2">
+        <a href={job.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 font-semibold break-words text-wa-link hover:underline">
+          {job.title}
+        </a>
+        {job.fit && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${FIT[job.fit]}`}>{job.fit}{job.fit !== "Stretch" && " fit"}</span>}
+      </div>
+      <p className="text-sm text-wa-muted">{details}</p>
+      {(job.why.length > 0 || job.missing.length > 0) && (
+        <dl className="mt-1.5 text-sm">
+          {job.why.length > 0 && (<><dt className="font-medium">Why it fits</dt>{job.why.map((w) => <dd key={w}>{w}</dd>)}</>)}
+          {job.missing.length > 0 && (<><dt className="mt-1 font-medium">What is missing</dt>{job.missing.map((m) => <dd key={m}>{m}</dd>)}</>)}
+        </dl>
+      )}
+      <a href={job.url} target="_blank" rel="noopener noreferrer" aria-label={`View job: ${job.title}`}
+        className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-wa-header hover:underline">
+        View job <Icon name="open" className="size-4" />
+      </a>
+    </li>
+  );
+}
 
 function Bubble({ mine, wide, children }: { mine: boolean; wide?: boolean; children: React.ReactNode }) {
   return (
@@ -89,10 +132,12 @@ function Feedback({ messageId, initial }: { messageId: string; initial?: Sentime
 export function AssistantMessage({ message, cost, done, onInfo }: {
   message: ChatMessage; cost: string | null; done: boolean; onInfo: () => void;
 }) {
+  const jobs = jobsOf(message);
   return (
     <div>
-      <Bubble mine={false}>
+      <Bubble mine={false} wide={jobs.length > 0}>
         <div className="break-words"><Markdown text={textOf(message)} /></div>
+        {jobs.length > 0 && <ul aria-label="Matching jobs" className="mt-2">{jobs.map((job) => <JobItem key={job.id} job={job} />)}</ul>}
         {/* The space is kept while the reply is written, so nothing jumps at the end. */}
         <div className="flex h-5 justify-end">
           {done && message.metadata && (

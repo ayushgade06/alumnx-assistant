@@ -2,6 +2,12 @@ import type { ReactNode } from "react";
 
 const INLINE = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)|(https?:\/\/[^\s<>)]+[^\s<>).,!?;:])|([\w.+-]+@[\w-]+\.[\w.]*\w)|(?<![\w*])\*([^\s*][^*]*)\*(?![\w*])/g;
 
+/** Only the cards may link to a job, because their links come from the portal. The model could invent one. */
+export const hideJobLinks = (text: string) =>
+  text
+    .replace(/\[([^\]]+)\]\(https?:\/\/(?:www\.)?alumnx\.com\/jobs\/[^\s)]+\)/gi, "$1")
+    .replace(/https?:\/\/(?:www\.)?alumnx\.com\/jobs\/[^\s)<>]+/gi, "(see the job card)");
+
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
@@ -27,7 +33,7 @@ function inline(text: string): ReactNode[] {
 
 /** Bold, italics, lists and links only. The text never becomes HTML, so nothing in a reply can run. */
 export function Markdown({ text }: { text: string }) {
-  return text.split("\n").map((line, i) => {
+  return hideJobLinks(text).split("\n").map((line, i) => {
     const item = /^(\s*)([*+•-]|\d+[.)])\s+(.*)$/.exec(line);
     if (item) {
       const [, indent, marker, content] = item;

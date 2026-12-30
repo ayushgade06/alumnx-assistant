@@ -2,6 +2,7 @@ import "server-only";
 import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
 import type { Sentiment } from "../db";
+import { matchResume, searchJobs, type JobResult } from "../jobs/match";
 import type { Chunk } from "../kb/chunk";
 import { searchKnowledgeBase } from "../kb/search";
 import type { CallContext } from "../pricing";
@@ -17,6 +18,16 @@ type Shortened = { summary: string };
 const isShortened = (output: object): output is Shortened => "summary" in output;
 
 const text = (value: string) => ({ type: "text" as const, value });
+
+const jobText = (output: JobResult | Shortened) => {
+  if (isShortened(output)) return text(output.summary);
+  if ("problem" in output) return text(output.problem);
+  if (output.jobs.length === 0) return text("No suitable jobs found. Say so and suggest another role, skill or place.");
+  const jobs = output.jobs.map(({ title, company, places, workMode, fit, why, missing }) => ({
+    title, company, places, workMode, fit, why, missing,
+  }));
+  return text(`The user already sees these as cards with links, right below your reply, best first. Reply with one or two sentences about them and call them "the jobs below". Do not list them again. Every card has a "View job" link, so never write a job link yourself. ${output.note ? `Tell the user: ${output.note} ` : ""}\n${JSON.stringify(jobs)}`);
+};
 
 export const createTools = (context: ToolContext) => ({
   search_knowledge_base: tool({
@@ -42,6 +53,22 @@ export const createTools = (context: ToolContext) => ({
       );
     },
   }),
+  match_resume: tool({
+    description: "Match the resume the user has just uploaded to jobs on the portal. To narrow earlier results, use search_jobs instead.",
+    inputSchema: z.object({}),
+    execute: (): Promise<JobResult | Shortened> => matchResume(context),
+    toModelOutput: ({ output }) => jobText(output),
+  }),
+  search_jobs: tool({
+    description: "Search the jobs portal by role or skill. It also uses the saved resume profile, if there is one.",
+    inputSchema: z.object({
+      keywords: z.string().min(1).max(200).describe("A role or skill, such as \"data scientist\" or \"React\". Separate several with commas. For a follow-up, use the role from earlier."),
+      location: z.string().max(100).optional().describe("A city or country, or \"remote\". Leave out if the user did not ask for one."),
+      experience: z.number().min(0).max(60).optional().describe("Years of experience, only if the user gave them."),
+    }),
+    execute: (input): Promise<JobResult | Shortened> => searchJobs(input, context),
+    toModelOutput: ({ output }) => jobText(output),
+  }),
 });
 
 export type Tools = ReturnType<typeof createTools>;
@@ -59,6 +86,14 @@ export function shortenOldResults(message: ChatMessage): ChatMessage {
       if (part.type === "tool-search_knowledge_base" && part.state === "output-available" && !isShortened(part.output)) {
         const headings = part.output.sections.map((s) => s.headingPath.split("\n")[0]).join("; ");
         return { ...part, output: { summary: headings ? `Sections found earlier: ${headings}` : "Nothing found." } };
+      }
+      if (
+        (part.type === "tool-match_resume" || part.type === "tool-search_jobs") &&
+        part.state === "output-available" && "jobs" in part.output
+      ) {
+        // No links here: a model that sees job links also writes invented ones. The cards show the real links.
+        const jobs = part.output.jobs.map((j, i) => `${i + 1}. ${j.title}${j.company ? ` at ${j.company}` : ""} (${j.skills.join(", ")})`);
+        return { ...part, output: { summary: `Jobs shown earlier:\n${jobs.join("\n") || "none"}` } } as typeof part;
       }
       return part;
     }),

@@ -5,14 +5,14 @@ import { DefaultChatTransport } from "ai/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteChatAction } from "@/app/(chat)/actions";
+import { deleteChatAction, deleteResumeAction } from "@/app/(chat)/actions";
 import type { ChatMessage } from "@/lib/ai/tools";
 import { formatDay, formatInr } from "@/lib/format";
 import type { UsageRow } from "@/lib/usage";
 import { Composer } from "./composer";
 import { Dialog } from "./dialog";
 import { Avatar, Icon } from "./icons";
-import { AssistantMessage, sourcesOf, textOf, Typing, UserMessage } from "./message";
+import { AssistantMessage, jobsOf, sourcesOf, textOf, Typing, UserMessage } from "./message";
 import { ConversationCost, costOf, MessageInfo } from "./usage-dialogs";
 
 const SUGGESTIONS = [
@@ -20,6 +20,8 @@ const SUGGESTIONS = [
   "What is the fee for the AI FDE Accelerator?",
   "What is a Forward Deployed Engineer?",
 ];
+const RESUME_TEXT = "Match my resume to jobs";
+const NOTICE_SEEN = "alumnx_resume_notice";
 /** The question type and mood are checked just after a reply, so the cost is read again then. */
 const LATE_USAGE_MS = 6000;
 /** A reply may still be on its way if the page was reloaded this soon after a question. */
@@ -43,8 +45,10 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
   const router = useRouter();
   const [usage, setUsage] = useState(initialUsage);
   const [step, setStep] = useState("");
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const [open, setOpen] = useState<{ info: string } | "cost" | "delete" | null>(null);
+  const [open, setOpen] = useState<{ info: string } | "cost" | "delete" | "resume-notice" | "resume-delete" | null>(null);
 
   const loadUsage = useCallback(async () => {
     const response = await fetch(`/api/usage?conversationId=${id}`).catch(() => null);
@@ -94,13 +98,41 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
   const [awayFromEnd, setAwayFromEnd] = useState(false);
   const toEnd = () => scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   useEffect(() => {
-    if (following.current) toEnd();
-  }, [messages, status, step, error]);
+    if (!following.current) return;
+    // A list of jobs is read from its top, so it opens there and not at its end.
+    const jobs = scroller.current?.querySelector<HTMLElement>("[data-new-jobs]");
+    if (jobs) scroller.current!.scrollTop = jobs.offsetTop - 12;
+    else toEnd();
+  }, [messages, status, step, error, uploading, uploadError]);
 
   function send(text: string) {
     setStep("");
     following.current = true;
     sendMessage({ text, metadata: { createdAt: new Date().toISOString() } });
+  }
+
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  function attach() {
+    if (localStorage.getItem(NOTICE_SEEN)) fileInput.current?.click();
+    else setOpen("resume-notice");
+  }
+
+  async function upload(file: File) {
+    setUploadError(null);
+    if (file.size > 4 * 1024 * 1024) return setUploadError("This file is larger than 4 MB. Please upload a smaller one.");
+    setUploading(file.name);
+    following.current = true;
+    const body = new FormData();
+    body.set("file", file);
+    const response = await fetch("/api/resume", { method: "POST", body }).catch(() => null);
+    setUploading(null);
+    if (!response?.ok) return setUploadError(response ? await response.text() : "No connection. Please check your internet.");
+    setStep("");
+    sendMessage({
+      parts: [{ type: "data-resume", data: await response.json() }, { type: "text", text: RESUME_TEXT }],
+      metadata: { createdAt: new Date().toISOString() },
+    });
   }
 
   function retry() {
@@ -131,6 +163,7 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
           className="fixed inset-auto top-14 right-2 min-w-48 rounded-lg bg-white py-2 text-wa-ink shadow-lg">
           <MenuItem onClick={() => router.push(`/c/${crypto.randomUUID()}`)}>New chat</MenuItem>
           <MenuItem onClick={() => { loadUsage(); setOpen("cost"); }}>Conversation cost</MenuItem>
+          <MenuItem onClick={() => setOpen("resume-delete")}>Delete my resume data</MenuItem>
           {messages.length > 0 && <MenuItem onClick={() => setOpen("delete")}>Delete chat</MenuItem>}
         </div>
       </header>
@@ -160,6 +193,12 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
                         className="w-full rounded-lg bg-wa-field px-3.5 py-2.5 text-left hover:bg-wa-line">{text}</button>
                     </li>
                   ))}
+                  <li>
+                    <button onClick={attach}
+                      className="flex w-full items-center gap-2 rounded-lg bg-wa-field px-3.5 py-2.5 text-left hover:bg-wa-line">
+                      <Icon name="clip" className="size-5 text-wa-header" /> {RESUME_TEXT}
+                    </button>
+                  </li>
                 </ul>
               </div>
             )}
@@ -171,7 +210,8 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
               const done = message.id !== last?.id || !busy;
               if (message.role === "assistant" && !textOf(message)) return null;
               return (
-                <div key={message.id} className="flex flex-col">
+                <div key={message.id} className="flex flex-col"
+                  data-new-jobs={message.id === last?.id && jobsOf(message).length > 0 ? "" : undefined}>
                   {newDay && (
                     <p className="mx-auto my-2 rounded-lg bg-white px-3 py-1 text-xs text-wa-muted shadow-sm">{day}</p>
                   )}
@@ -183,6 +223,15 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
               );
             })}
 
+            {uploading && (
+              <p role="status" className="ml-auto max-w-[85%] truncate rounded-lg bg-wa-mine px-3 py-2 text-sm">Uploading {uploading}…</p>
+            )}
+            {uploadError && (
+              <div role="alert" className="mx-auto my-2 max-w-sm rounded-lg bg-white px-4 py-3 text-center text-sm shadow-sm">
+                <p>{uploadError}</p>
+                <button onClick={() => fileInput.current?.click()} className="mt-1 min-h-9 font-semibold text-wa-header hover:underline">Choose another file</button>
+              </div>
+            )}
             {(waiting || replyOnItsWay) && <Typing status={step} />}
             {!replyOnItsWay && (error || unanswered) && (
               <div role="alert" className="mx-auto my-2 max-w-sm rounded-lg bg-white px-4 py-3 text-center text-sm shadow-sm">
@@ -201,7 +250,13 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
       </div>
 
       <div aria-live="polite" className="sr-only">{announcement}</div>
-      <Composer busy={busy || replyOnItsWay} onSend={send} />
+      <input ref={fileInput} type="file" hidden accept=".pdf,.docx,.doc,application/pdf"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload(file);
+        }} />
+      <Composer busy={busy || replyOnItsWay || uploading !== null} onSend={send} onAttach={attach} />
 
       {infoMessage && (
         <MessageInfo rows={usage.filter((r) => r.messageId === infoMessage.id)} sources={sourcesOf(infoMessage)}
@@ -213,6 +268,37 @@ export function Chat({ id, initialMessages, initialUsage, rate }: {
             const question = messages[i - 1];
             return m.role === "assistant" && question ? [{ replyId: m.id, question: textOf(question) }] : [];
           })} />
+      )}
+      {open === "resume-notice" && (
+        <Dialog title="Match your resume to jobs" onClose={() => setOpen(null)}>
+          <p className="mb-5 text-sm">
+            We remove your name and contact details, never store the file, and use the rest only to find jobs. Please use your own or a sample resume.
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-wa-muted">PDF or Word (.docx), up to 4 MB</span>
+            <button className="rounded-full bg-wa-header px-5 py-2.5 font-medium text-white"
+              onClick={() => {
+                localStorage.setItem(NOTICE_SEEN, "1");
+                fileInput.current?.click();
+                setOpen(null);
+              }}>Choose file</button>
+          </div>
+        </Dialog>
+      )}
+      {open === "resume-delete" && (
+        <Dialog title="Delete your resume data?" onClose={() => setOpen(null)}>
+          <p className="mb-5 text-sm text-wa-muted">
+            Your saved profile (skills, experience and places) will be removed. Your chats stay until you delete them.
+          </p>
+          <div className="flex justify-end">
+            <button className="rounded-full bg-red-700 px-5 py-2.5 font-medium text-white hover:bg-red-800"
+              onClick={async () => {
+                await deleteResumeAction();
+                setOpen(null);
+                setAnnouncement("Your resume data was deleted.");
+              }}>Delete resume data</button>
+          </div>
+        </Dialog>
       )}
       {open === "delete" && (
         <Dialog title="Delete this chat?" onClose={() => setOpen(null)}>

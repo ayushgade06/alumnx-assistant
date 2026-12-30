@@ -2,6 +2,8 @@ import "server-only";
 import { convertToModelMessages, isStepCount, streamText } from "ai";
 import { env } from "../env";
 import { recordCall, toTokenCount } from "../pricing";
+import { errorLabel } from "./errors";
+import { getProfile } from "../resume/store";
 import { model } from "./google";
 import { systemPrompt } from "./prompt";
 import { createTools, shortenOldResults, type ChatMessage, type ToolContext } from "./tools";
@@ -17,7 +19,7 @@ export async function runAgent(messages: ChatMessage[], context: ToolContext) {
 
   return streamText({
     model,
-    instructions: systemPrompt(null),
+    instructions: systemPrompt(await getProfile(context.visitorId)),
     messages: await convertToModelMessages<ChatMessage>(recent.slice(firstUser).map(shortenOldResults), {
       tools,
       ignoreIncompleteToolCalls: true,
@@ -41,6 +43,6 @@ export async function runAgent(messages: ChatMessage[], context: ToolContext) {
         tokens: toTokenCount(usage),
         latencyMs: performance.now() - started,
       }),
-    onError: ({ error }) => console.error("Agent failed", error instanceof Error ? error.name : ""),
+    onError: ({ error }) => console.error("Agent failed", errorLabel(error)),
   });
 }

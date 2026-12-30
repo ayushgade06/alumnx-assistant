@@ -8,6 +8,7 @@ const ALLOWED = ["search_jobs_by_keyword", "search_jobs_by_resume"] as const;
 type AllowedTool = (typeof ALLOWED)[number];
 
 const TIMEOUT_MS = 15_000;
+const RETRY_AFTER_MS = 1000;
 
 export const isPortalConnected = () => Boolean(env.ALUMNX_MCP_URL);
 
@@ -16,21 +17,44 @@ const safeError = (error: unknown) =>
   new Error(
     `Jobs portal: ${error instanceof Error ? error.message : "unknown error"}`
       .replaceAll(env.ALUMNX_MCP_URL ?? "\0", "[link]")
-      .replace(/https?:\/\/\S+/g, "[link]"),
+      .replace(/https?:\/\/\S+/g, "[link]")
+      .slice(0, 200),
   );
 
-async function callOnce(name: AllowedTool, args: Record<string, unknown>): Promise<Job[]> {
-  const client = await createMCPClient({
+const connect = () =>
+  createMCPClient({
     transport: { type: "http", url: env.ALUMNX_MCP_URL!, redirect: "error" },
+    protocolVersionDiscovery: false, // the portal uses the older handshake, so this saves a request
     initializationOptions: { timeout: TIMEOUT_MS },
   });
+
+// The portal answers 503 when several connections open at once, so searches take turns on one connection.
+// ponytail: one line of waiting per server instance. A search takes about 40 ms, so split it only if that grows.
+let connection: ReturnType<typeof connect> | null = null;
+let turn: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+
+async function disconnect() {
+  const open = connection;
+  connection = null;
+  await open?.then((client) => client.close()).catch(() => {});
+}
+
+async function callOnce(name: AllowedTool, args: Record<string, unknown>): Promise<Job[]> {
+  const client = await (connection ??= connect());
+  const result = await client.callTool({ name, arguments: args, options: { timeout: TIMEOUT_MS } });
+  if (result.isError) throw new Error("the search returned an error");
+  const content = Array.isArray(result.content) ? result.content : [];
+  return parseJobs(content.map((part) => (part.type === "text" ? part.text : "")).join("\n"));
+}
+
+async function callWithRetry(name: AllowedTool, args: Record<string, unknown>): Promise<Job[]> {
   try {
-    const result = await client.callTool({ name, arguments: args, options: { timeout: TIMEOUT_MS } });
-    if (result.isError) throw new Error("the search returned an error");
-    const content = Array.isArray(result.content) ? result.content : [];
-    return parseJobs(content.map((part) => (part.type === "text" ? part.text : "")).join("\n"));
-  } finally {
-    await client.close().catch(() => {});
+    return await callOnce(name, args);
+  } catch {
+    await disconnect();
+    await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+    return callOnce(name, args);
   }
 }
 
@@ -38,11 +62,15 @@ async function callOnce(name: AllowedTool, args: Record<string, unknown>): Promi
 export async function callPortal(name: string, args: Record<string, unknown>): Promise<Job[]> {
   if (!(ALLOWED as readonly string[]).includes(name)) throw new Error(`The tool ${name} is not allowed.`);
   if (!isPortalConnected()) throw new Error("The jobs portal is not connected.");
-  const tool = name as AllowedTool;
+  waiting++;
+  const search = turn.then(() => callWithRetry(name as AllowedTool, args));
+  turn = search.catch(() => {});
   try {
-    return await callOnce(tool, args).catch(() => callOnce(tool, args));
+    return await search;
   } catch (error) {
     throw safeError(error);
+  } finally {
+    if (--waiting === 0) await disconnect();
   }
 }
 

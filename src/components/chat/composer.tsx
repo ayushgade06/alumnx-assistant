@@ -5,7 +5,9 @@ import { Icon } from "./icons";
 
 const MAX_LENGTH = 2000;
 
-export function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string) => void }) {
+export function Composer({ busy, onSend, onAttach }: {
+  busy: boolean; onSend: (text: string) => void; onAttach: () => void;
+}) {
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -35,6 +37,10 @@ export function Composer({ busy, onSend }: { busy: boolean; onSend: (text: strin
             }
           }}
           className="max-h-32 min-w-0 flex-1 resize-none bg-transparent py-3 pr-3 text-base leading-[1.3] outline-none placeholder:text-wa-muted" />
+        <button type="button" onClick={onAttach} disabled={busy} aria-label="Upload your resume (PDF or Word)" title="Upload your resume"
+          className="mr-1.5 mb-0.5 grid size-11 shrink-0 place-items-center rounded-full text-wa-muted hover:bg-wa-field disabled:opacity-50">
+          <Icon name="clip" />
+        </button>
       </div>
       <button type="submit" disabled={busy || !text.trim()} aria-label="Send"
         className="grid size-12 shrink-0 place-items-center rounded-full bg-wa-header text-white disabled:opacity-50">
